@@ -12,3 +12,7 @@ tiles|assets/s2/ns_region|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/
 tiles|assets/s2/ns_island14|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg|14|92.12|11.47|92.33|11.65
 tiles|assets/s2/sv_region|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg|10|13.6|77.95|17.6|78.55
 tiles|assets/s2/sv_detail|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg|13|15.36|78.185|15.74|78.27
+# Off The Map: Ceuta & Melilla. EOX Sentinel-2 cloudless 2016 (CC BY 4.0): region z11 (Strait to Melilla), Ceuta z14, Melilla z14
+tiles|assets/s2/cm_region|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg|11|-6.3|34.95|-2.6|36.25
+tiles|assets/s2/cm_ceuta|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg|14|-5.43|35.83|-5.26|35.93
+tiles|assets/s2/cm_melilla|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg|14|-3.02|35.25|-2.88|35.33
