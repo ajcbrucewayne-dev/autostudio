@@ -98,13 +98,13 @@ function frame(t) {
   { const a = env(t, W('l06', .1), W('l07'), .3, .4); txt('c1', 'TWO CLAIMS', Wd / 2, top - 20, { size: 110, w: 600, col: C.rule, a });
     txt('c2', 'MOROCCO: "OURS"', Wd / 2, top + 54, { size: 48, w: 600, track: 4, col: C.red2, a: env(t, W('l06', .3), W('l07'), .3, .4) });
     txt('c3', 'SPAIN: "SPANISH FOR CENTURIES"', Wd / 2, top + 114, { size: 48, w: 600, track: 4, col: C.gold2, a: env(t, W('l06', 2.4), W('l07'), .3, .4) });
-    const [cx, cy, cv] = proj(...CE, .05); if (cv) pin('qc', 'CEUTA', cx, cy, a, C.gold, 36, 80); const [mx, my, mv] = proj(...ME, .05); if (mv) pin('qm', 'MELILLA', mx, my, a, C.gold, 36, 80); }
-  { const a = env(t, W('l07', .1), W('l08'), .3, .4); txt('p1', '85 METRES', Wd / 2, top - 20, { size: 120, w: 600, col: C.red, a: a * seg(t, W('l07', 2.0), W('l07', 2.4)) });
+    const [cx, cy, cv] = proj(...CE, .05); if (cv) pin('qc', 'CEUTA', cx, cy, a, C.gold, 36, 80); const [mx, my, mv] = proj(...ME, .05); if (mv) pin('qm', 'MELILLA', mx, my, a, C.gold, 36, -96); }
+  { const a = env(t, W('l07', .1), W('l08'), .3, .4); txt('p1', '85 METRES', Wd / 2, top - 20, { size: 120, w: 600, col: C.rule, a: a * seg(t, W('l07', 2.0), W('l07', 2.4)) });
     txt('p2', 'ONE OF THE SHORTEST BORDERS ON EARTH', Wd / 2, top + 50, { size: 40, w: 500, track: 4, col: C.rule, a: env(t, W('l07', 3.0), W('l08'), .3, .4) });
     const [x, y, v] = proj(...PV, .03); if (v) pin('pv', 'PEÑÓN DE VÉLEZ DE LA GOMERA', x, y, a, C.gold, 34, 120); }
   { txt('e1', 'EUROPE', Wd / 2, top - 20, { size: 120, w: 600, col: C.eu, a: seg(t, W('l08', .1), W('l08', .5)) });
     txt('e2', 'IN AFRICA', Wd / 2, top + 84, { size: 96, w: 600, col: C.gold, a: seg(t, W('l08', .6), W('l08', 1.0)) });
-    const a = seg(t, W('l08', .4), W('l08', .8)); const [cx, cy, cv] = proj(...CE, .05); if (cv) pin('ec', 'CEUTA', cx, cy, a, C.gold, 34, 80); const [mx, my, mv] = proj(...ME, .05); if (mv) pin('em', 'MELILLA', mx, my, a, C.gold, 34, 80); }
+    const a = seg(t, W('l08', .4), W('l08', .8)); const [cx, cy, cv] = proj(...CE, .05); if (cv) pin('ec', 'CEUTA', cx, cy, a, C.gold, 34, 80); const [mx, my, mv] = proj(...ME, .05); if (mv) pin('em', 'MELILLA', mx, my, a, C.gold, 34, -96); }
   O.subtitles(CUES, t, C.gold);
   txt('src', 'Imagery: Sentinel-2 cloudless 2016 by EOX (CC BY 4.0) · Terrain: AWS Terrain Tiles · Borders: Natural Earth · Relief ×2 · Fence lines approximate', Wd / 2, Ht - 36, { size: 20, w: 500, col: 'rgba(230,235,240,.75)', pass: true, blur: 4 });
 }
