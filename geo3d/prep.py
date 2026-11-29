@@ -14,7 +14,7 @@ CFG = {
                   px_r=2400, px_d=2000, mesh_r=(560, 420), mesh_d=(520, 640), ex=1.6, sun=(25, 24), shadows=False, delight=.42, spike_wide=41, mask=None, grade=(1.1, 1.08), gamma=.68, warm=(1.06, 1.0, .9)),
   'cm-real': dict(R=[-6.3, -2.6, 34.95, 36.25], D=[-5.43, -5.26, 35.83, 35.93], tr=('cm_r', 10), td=('cm_c', 13), sr=('cm_region', 11), sd=('cm_ceuta', 14),
                   D2=[-3.02, -2.88, 35.25, 35.33], td2=('cm_m', 13), sd2=('cm_melilla', 14), px_d2=1600, mesh_d2=(400, 280),
-                  px_r=3000, px_d=2000, mesh_r=(800, 340), mesh_d=(480, 340), ex=2.0, sun=(240, 32), mask=None, grade=(1.06, 1.1), gamma=.85),
+                  px_r=3000, px_d=2000, mesh_r=(800, 340), mesh_d=(480, 340), ex=2.0, sun=(240, 32), mask=None, grade=(1.04, .86), gamma=1.0),
 }
 film = sys.argv[1]; C = CFG[film]; OUT = os.path.join(ROOT, film, 'assets'); os.makedirs(OUT, exist_ok=True)
 def merc(LO, LA, z): n = 2 ** z; return (LO + 180) / 360 * n * 256, (1 - np.log(np.tan(np.radians(LA)) + 1 / np.cos(np.radians(LA))) / math.pi) / 2 * n * 256

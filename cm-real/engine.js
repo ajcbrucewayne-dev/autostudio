@@ -40,7 +40,7 @@ export async function makeWorld(o) {
   const [albE, nrmE, shE] = meta.D2 ? await Promise.all(['albedo_d2.jpg', 'normal_d2.png', 'shadow_d2.png'].map(n => load('assets/' + n))) : [albD, nrmD, shD];
   for (const t of [albR, albD, albE]) t.colorSpace = THREE.SRGBColorSpace; for (const t of [albE, nrmE, shE]) t.anisotropy = 8;
   for (const t of [albR, albD, nrmR, nrmD, shR, shD, mD]) { t.anisotropy = 8; }
-  for (const t of [hR, hD]) { t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; }
+  for (const t of [hR, hD]) { t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; }   // 256R+G is linear in R,G, so filtering stays exact
   const [saz, sel] = meta.sun, SUNV = new THREE.Vector3(Math.sin(saz * D2R) * Math.cos(sel * D2R), Math.sin(sel * D2R), -Math.cos(saz * D2R) * Math.cos(sel * D2R)).normalize();
   const G = { time: { value: 0 }, camP: { value: new THREE.Vector3() }, fogD: { value: 60 }, resY: { value: Ht * SS }, sunV: { value: SUNV }, glow: { value: 0 }, glowCol: { value: new THREE.Color(o.glowCol ?? 0xff4a3a) },
     lvl: { value: 0 }, wet: { value: o.wet ?? 1 }, sunCol: { value: new THREE.Color(o.sunCol ?? 0xffe2b8) }, ambCol: { value: new THREE.Color(o.ambCol ?? 0x7d93b0) }, sunK: { value: o.sunK ?? 3.4 }, ambK: { value: o.ambK ?? .8 } };

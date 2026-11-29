@@ -18,7 +18,7 @@ import { clamp, lerp, seg, eo, eio, track, env } from '/core/lib.js';
 const Q = new URLSearchParams(location.search), T0 = +(Q.get('t0') || 0), T1 = Q.has('t1') ? +Q.get('t1') : null;
 const [CUES, ST, LOC] = await Promise.all(['out/cues.json', 'out/starts.json', 'locator.json'].map(u => fetch(u).then(r => r.json())));
 const DUR = 56.0, W = (k, f = 0) => ST[k] + f;
-const Wo = await makeWorld({ sky: ['#14335a', '#3a6c9c', '#9dbbd2', '#e2d6c4'], haze: '#c9d2d8', sunCol: 0xffe2bc, ambCol: 0x8aa2c0, sunK: 3.3, ambK: .95, exposure: 1.45, fogK: 3.0,
+const Wo = await makeWorld({ sky: ['#14335a', '#3a6c9c', '#9dbbd2', '#e2d6c4'], haze: '#c9d2d8', sunCol: 0xfff0dc, ambCol: 0x8aa2c0, sunK: 3.1, ambK: .95, exposure: 1.45, fogK: 3.0,
   seaShallow: '#2b7d8a', seaDeep: '#0b3554', lon0: -4.4, lat0: 35.6 });
 const { THREE, G, geo, path, ribbon, setCam, proj, projV, xz, yOf, hAt, Wd, Ht } = Wo;
 const O = makeOverlay(Wd, Ht), { g, txt, dot, leader, pin } = O;
@@ -40,15 +40,15 @@ const fenceH = ribbon([0, 1].map(i => { const p = geo(-2.971, 35.30); return new
 // ---------- camera ----------
 const K = (t, lon, lat, d, tilt, head, dof = 0) => [t, [lon, lat, Math.log(d), tilt, head, dof]];
 const CAMK = track([
-  K(0, -5.35, 35.893, 7.5, 52, 250), K(4.5, -5.345, 35.893, 10, 50, 262),                                   // hook: low over Ceuta's border
+  K(0, -5.36, 35.893, 11, 50, 245), K(4.5, -5.355, 35.893, 14, 48, 256),                                   // hook: low over Ceuta's border
   K(5.6, -5.25, 35.98, 60, 40, 220), K(8.6, -5.25, 35.98, 66, 40, 214),                                       // Ceuta and the Strait
-  K(10.0, -4.15, 35.55, 230, 34, 160), K(12.8, -4.15, 35.55, 240, 33, 158),                                   // across to Melilla
-  K(13.6, -5.355, 35.893, 9, 50, 240), K(20.6, -5.35, 35.893, 8, 52, 222),                                    // the EU's land border
+  K(10.0, -4.38, 35.58, 380, 44, 92), K(12.8, -4.38, 35.58, 390, 43, 88),                                   // across to Melilla
+  K(13.6, -5.36, 35.893, 12, 50, 240), K(20.6, -5.355, 35.893, 11, 52, 226),                                    // the EU's land border
   K(21.6, -2.95, 35.29, 12, 48, 250), K(25.2, -2.95, 35.29, 11, 50, 262), K(26.2, -5.33, 35.89, 12, 48, 240), K(29.8, -5.33, 35.89, 11, 50, 232),  // history
-  K(30.8, -2.962, 35.292, 3.6, 58, 255, 0), K(37.6, -2.962, 35.29, 4.4, 56, 275),                            // the fences, close
-  K(38.6, -4.15, 35.55, 230, 34, 160), K(43.2, -4.15, 35.5, 220, 35, 165),                                    // the claim
-  K(44.2, -4.3, 35.18, 6, 54, 200), K(50.0, -4.3, 35.18, 5, 56, 220),                                        // the 85 m border
-  K(51.0, -4.4, 35.6, 200, 34, 165), K(DUR, -4.3, 35.6, 260, 32, 160)]);
+  K(30.8, -2.955, 35.292, 7, 54, 255), K(37.6, -2.955, 35.29, 8, 52, 272),                            // the fences, close
+  K(38.6, -4.38, 35.58, 380, 44, 92), K(43.2, -4.38, 35.58, 370, 45, 96),                                    // the claim
+  K(44.2, -4.3, 35.18, 26, 46, 160), K(50.0, -4.3, 35.18, 22, 48, 175),                                        // the 85 m border
+  K(51.0, -4.38, 35.58, 370, 44, 92), K(DUR, -4.38, 35.58, 420, 41, 86)]);
 const CAM = t => { const c = CAMK(t); return { lon: c[0], lat: c[1], d: Math.exp(c[2]), tilt: c[3], head: c[4], dof: c[5] }; };
 
 function locator(a) {   // Spain + Morocco, the two cities marked
@@ -74,20 +74,20 @@ function frame(t) {
   const top = 250;
   { const a = env(t, .25, 4.6, .25, .4); txt('h1', 'EUROPE', Wd / 2, top - 20, { size: 120, w: 600, col: C.eu, a });
     txt('h2', 'IN AFRICA', Wd / 2, top + 84, { size: 96, w: 600, col: C.gold, a: env(t, 1.6, 4.6, .25, .4) });
-    const [x, y, v] = proj(-5.372, 35.9, .05); if (v) { txt('hs', 'SPAIN', x + 120, y + 20, { size: 34, w: 600, track: 8, col: C.gold2, a: env(t, .8, 4.6, .3, .4) }); txt('hm', 'MOROCCO', x - 130, y + 20, { size: 34, w: 600, track: 8, col: C.red2, a: env(t, .8, 4.6, .3, .4) }); } }
+    const [sx, sy, sv] = proj(-5.335, 35.895, .05), [mx, my, mv] = proj(-5.395, 35.884, .05); if (sv) txt('hs', 'SPAIN', sx, sy, { size: 38, w: 600, track: 8, col: C.gold2, a: env(t, .8, 4.6, .3, .4) }); if (mv) txt('hm', 'MOROCCO', mx, my, { size: 38, w: 600, track: 8, col: C.red2, a: env(t, .8, 4.6, .3, .4) }); }
   { const a = env(t, W('l02', .2), W('l03'), .3, .4);
     const [cx, cy, cv] = proj(...CE, .05); if (cv) pin('pc', 'CEUTA', cx, cy, a, C.gold, 42, 110);
     const [gx, gy, gv] = proj(...GIB, .05); if (gv) pin('pg', 'GIBRALTAR', gx, gy, a * seg(t, W('l02', 1.0), W('l02', 1.4)), C.ice, 28, 60);
     const [mx, my, mv] = proj(...ME, .05); if (mv) pin('pm', 'MELILLA', mx, my, a * seg(t, W('l02', 4.6), W('l02', 5.0)), C.gold, 42, 110);
     const p = projV(new THREE.Vector3(...[...(() => { const [a1, b1] = xz(...CE), [a2, b2] = xz(...ME); return [(a1 + a2) / 2, 23, (b1 + b2) / 2]; })()]));
     if (p[2]) txt('km', '≈220 KM', p[0], p[1] - 20, { size: 50, w: 600, col: C.rule, a: a * seg(t, W('l02', 5.4), W('l02', 5.9)) });
-    txt('sp', 'SPAIN', Wd * .3, top + 40, { size: 40, w: 600, track: 10, col: C.gold2, a: a * seg(t, W('l02', 4.0), W('l02', 4.6)) });
-    txt('af', 'AFRICA', Wd * .7, top + 40, { size: 40, w: 600, track: 10, col: C.red2, a: a * seg(t, W('l02', 4.0), W('l02', 4.6)) });
+    { const [x1, y1, v1] = proj(-4.6, 36.7, .05), [x2, y2, v2] = proj(-4.0, 35.0, .05), aa = a * seg(t, W('l02', 4.0), W('l02', 4.6));
+      if (v1) txt('sp', 'SPAIN · EUROPE', x1, y1, { size: 40, w: 600, track: 10, col: C.gold2, a: aa }); if (v2) txt('af', 'MOROCCO · AFRICA', x2, y2, { size: 40, w: 600, track: 10, col: C.red2, a: aa }); }
     locator(env(t, W('l02', 1.6), W('l02', 4.4), .3, .3)); }
   { const a = env(t, W('l03', .1), W('l04'), .3, .4); txt('b1', 'SPAIN ⇄ MOROCCO', Wd / 2, top - 20, { size: 92, w: 600, col: C.rule, a });
     txt('b2', "THE EU'S ONLY LAND BORDERS", Wd / 2, top + 50, { size: 46, w: 600, track: 4, col: C.eu, a: env(t, W('l03', 3.4), W('l04'), .3, .4) });
     txt('b3', 'IN AFRICA', Wd / 2, top + 110, { size: 46, w: 600, track: 8, col: C.gold, a: env(t, W('l03', 3.8), W('l04'), .3, .4) });
-    const [x, y, v] = proj(-5.372, 35.9, .05); if (v) { txt('bs', 'SPAIN · EU', x + 140, y + 40, { size: 34, w: 600, track: 8, col: C.gold2, a }); txt('bm', 'MOROCCO', x - 150, y + 40, { size: 34, w: 600, track: 8, col: C.red2, a }); } }
+    const [sx, sy, sv] = proj(-5.335, 35.895, .05), [mx, my, mv] = proj(-5.395, 35.884, .05); if (sv) txt('bs', 'SPAIN · EU', sx, sy, { size: 38, w: 600, track: 8, col: C.gold2, a }); if (mv) txt('bm', 'MOROCCO', mx, my, { size: 38, w: 600, track: 8, col: C.red2, a }); }
   { const a1 = env(t, W('l04', .1), W('l04', 4.4), .3, .3), a2 = env(t, W('l04', 4.6), W('l05'), .3, .4);
     txt('y1', '1497', Wd / 2, top, { size: 130, w: 600, col: C.gold, a: a1 }); txt('y1b', 'MELILLA BECOMES SPANISH', Wd / 2, top + 66, { size: 42, w: 500, track: 8, col: C.rule, a: a1 });
     txt('y2', '1415 → 1600s', Wd / 2, top, { size: 112, w: 600, col: C.gold, a: a2 }); txt('y2b', 'CEUTA: PORTUGAL, THEN SPAIN', Wd / 2, top + 66, { size: 42, w: 500, track: 8, col: C.rule, a: a2 }); }
