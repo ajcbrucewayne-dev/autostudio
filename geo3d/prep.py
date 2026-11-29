@@ -12,6 +12,9 @@ CFG = {
                   px_r=2000, px_d=2400, mesh_r=(420, 450), mesh_d=(520, 446), ex=4.0, sun=(300, 28), mask='island', grade=(1.08, 1.25), gamma=.62),
   'sv-real': dict(R=[13.6, 17.6, 77.95, 78.55], D=[15.36, 15.74, 78.185, 78.27], tr=('sv_r', 10), td=('sv_d12', 12), sr=('sv_region', 10), sd=('sv_detail', 13),
                   px_r=2400, px_d=2000, mesh_r=(560, 420), mesh_d=(520, 640), ex=1.6, sun=(25, 24), shadows=False, delight=.42, spike_wide=41, mask=None, grade=(1.1, 1.08), gamma=.68, warm=(1.06, 1.0, .9)),
+  'cm-real': dict(R=[-6.3, -2.6, 34.95, 36.25], D=[-5.43, -5.26, 35.83, 35.93], tr=('cm_r', 10), td=('cm_c', 13), sr=('cm_region', 11), sd=('cm_ceuta', 14),
+                  D2=[-3.02, -2.88, 35.25, 35.33], td2=('cm_m', 13), sd2=('cm_melilla', 14), px_d2=1600, mesh_d2=(400, 280),
+                  px_r=3000, px_d=2000, mesh_r=(800, 340), mesh_d=(480, 340), ex=2.0, sun=(240, 32), mask=None, grade=(1.06, 1.1), gamma=.85),
 }
 film = sys.argv[1]; C = CFG[film]; OUT = os.path.join(ROOT, film, 'assets'); os.makedirs(OUT, exist_ok=True)
 def merc(LO, LA, z): n = 2 ** z; return (LO + 180) / 360 * n * 256, (1 - np.log(np.tan(np.radians(LA)) + 1 / np.cos(np.radians(LA))) / math.pi) / 2 * n * 256
@@ -42,12 +45,14 @@ def shadows(H, cx, cz, ex, az, el, K):
 def htex(H, path):
     v = np.clip(H + 12000, 0, 65535).astype(np.uint16); Image.fromarray(np.dstack([(v >> 8).astype(np.uint8), (v & 255).astype(np.uint8), np.zeros_like(v, np.uint8)])).save(path)
 meta = {'R': C['R'], 'D': C['D'], 'ex': C['ex'], 'sun': C['sun'], 'lat0': (C['R'][2] + C['R'][3]) / 2}
-for key, box, (td, tz), (sd, sz), px, msz in [('r', C['R'], C['tr'], C['sr'], C['px_r'], C['mesh_r']), ('d', C['D'], C['td'], C['sd'], C['px_d'], C['mesh_d'])]:
+JOBS = [('r', C['R'], C['tr'], C['sr'], C['px_r'], C['mesh_r']), ('d', C['D'], C['td'], C['sd'], C['px_d'], C['mesh_d'])]
+if C.get('D2'): JOBS.append(('d2', C['D2'], C['td2'], C['sd2'], C['px_d2'], C['mesh_d2'])); meta['D2'] = C['D2']
+for key, box, (td, tz), (sd, sz), px, msz in JOBS:
     kx = 111320 * math.cos(math.radians((box[2] + box[3]) / 2)); w = px; h = int(round(px * (box[3] - box[2]) * 111320 / ((box[1] - box[0]) * kx)))
     T, tx0, ty0 = mosaic(os.path.join(ROOT, 'geo3d', 'data', td), tz, 'png', True); H = resample(T, tx0, ty0, tz, box, w, h)
     from scipy.ndimage import median_filter
     Md = median_filter(H, 7); bad = np.abs(H - Md) > C.get('spike', 250); H[bad] = Md[bad]
-    if key == 'd' and C.get('spike_wide'):   # detail vs the coarse regional terrain: anything >250 m above it is a tile artefact
+    if key != 'r' and C.get('spike_wide'):   # detail vs the coarse regional terrain: anything >250 m above it is a tile artefact
         Tr, rx0, ry0 = mosaic(os.path.join(ROOT, 'geo3d', 'data', C['tr'][0]), C['tr'][1], 'png', True); Hr = gaussian_filter(resample(Tr, rx0, ry0, C['tr'][1], box, w, h), 6)
         b2 = (H - Hr) > 250; H[b2] = Hr[b2]; print('detail vs region fixed', int(b2.sum()))
     print(key, 'spikes fixed', int(bad.sum()))

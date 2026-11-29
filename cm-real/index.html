@@ -1,0 +1,115 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Ceuta and Melilla 3D</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<style>
+@font-face{font-family:Barlow;src:url(fonts/BarlowCondensed-Regular.ttf);font-weight:400}
+@font-face{font-family:Barlow;src:url(fonts/BarlowCondensed-Medium.ttf);font-weight:500}
+@font-face{font-family:Barlow;src:url(fonts/BarlowCondensed-SemiBold.ttf);font-weight:600}
+@font-face{font-family:Barlow;src:url(fonts/BarlowCondensed-Bold.ttf);font-weight:700}
+html,body{margin:0;background:#10233a;overflow:hidden}
+canvas{position:absolute;left:0;top:0}
+</style></head>
+<body>
+<script type="module">
+// Ceuta and Melilla in realistic 3D: Spain's two cities on the African mainland, their fences, and the 85 m border at Peñón de Vélez de la Gomera.
+import { makeWorld, makeOverlay } from './engine.js';
+import { clamp, lerp, seg, eo, eio, track, env } from '/core/lib.js';
+const Q = new URLSearchParams(location.search), T0 = +(Q.get('t0') || 0), T1 = Q.has('t1') ? +Q.get('t1') : null;
+const [CUES, ST, LOC] = await Promise.all(['out/cues.json', 'out/starts.json', 'locator.json'].map(u => fetch(u).then(r => r.json())));
+const DUR = 56.0, W = (k, f = 0) => ST[k] + f;
+const Wo = await makeWorld({ sky: ['#14335a', '#3a6c9c', '#9dbbd2', '#e2d6c4'], haze: '#c9d2d8', sunCol: 0xffe2bc, ambCol: 0x8aa2c0, sunK: 3.3, ambK: .95, exposure: 1.45, fogK: 3.0,
+  seaShallow: '#2b7d8a', seaDeep: '#0b3554', lon0: -4.4, lat0: 35.6 });
+const { THREE, G, geo, path, ribbon, setCam, proj, projV, xz, yOf, hAt, Wd, Ht } = Wo;
+const O = makeOverlay(Wd, Ht), { g, txt, dot, leader, pin } = O;
+const CE = [-5.318, 35.889], ME = [-2.94, 35.292], GIB = [-5.353, 36.14], PV = [-4.3005, 35.1722];
+const C = { gold: '#ffd24a', gold2: '#ffe59a', red: '#ff5a4a', red2: '#ff8a7a', rule: '#f6eee0', ice: '#e8f0f4', teal: '#8fd6de', eu: '#6f9cff' };
+
+// ---------- border fences (approximate lines) ----------
+const CEUTA_B = [[-5.3826, 35.9147], [-5.382, 35.905], [-5.371, 35.895], [-5.358, 35.885], [-5.348, 35.876], [-5.3437, 35.8708]];
+const MEL_B = [[-2.9617, 35.3138], [-2.972, 35.305], [-2.974, 35.295], [-2.968, 35.285], [-2.958, 35.276], [-2.950, 35.268], [-2.9455, 35.2655]];
+function fence(lls, col, off = 0) { const sh = lls.map(([lo, la]) => [lo - off * .0009, la]); return {
+  core: path(sh, { col, pxW: 3, k: 1.4, base: 1.6, lift: .02, step: .0004 }), glow: path(sh, { col, pxW: 16, k: 3, base: .4, lift: .02, step: .0004 }) }; }
+const fC = fence(CEUTA_B, 0xffc84a), fM = [0, 1, 2].map(i => fence(MEL_B, 0xffc84a, i));
+const showF = (f, p, i, head = 2) => { f.core.reveal(p, i, head); f.glow.reveal(p, i * .8); };
+const arc = (() => { const [x1, z1] = xz(...CE), [x2, z2] = xz(...ME); return ribbon(Array.from({ length: 80 }, (_, i) => { const u = i / 79; return new THREE.Vector3(lerp(x1, x2, u), 1 + 22 * Math.sin(Math.PI * u), lerp(z1, z2, u)); }),
+  { col: 0xf6eee0, pxW: 3, k: 1.5, base: 1.3, dash: 3, duty: .6 }); })();
+const pv = path([[PV[0] - .0006, PV[1] - .0004], [PV[0] + .0004, PV[1] - .0005]], { col: 0xff5a4a, pxW: 6, k: 1.5, base: 1.8, lift: .03, step: .0001 });
+const fenceH = ribbon([0, 1].map(i => { const p = geo(-2.971, 35.30); return new THREE.Vector3(p.x, p.y + i * .006 * 10, p.z); }), { col: 0xffe59a, pxW: 4, k: 1.2, base: 1.6, vertical: true, depthTest: false, order: 5 });
+
+// ---------- camera ----------
+const K = (t, lon, lat, d, tilt, head, dof = 0) => [t, [lon, lat, Math.log(d), tilt, head, dof]];
+const CAMK = track([
+  K(0, -5.35, 35.893, 7.5, 52, 250), K(4.5, -5.345, 35.893, 10, 50, 262),                                   // hook: low over Ceuta's border
+  K(5.6, -5.25, 35.98, 60, 40, 220), K(8.6, -5.25, 35.98, 66, 40, 214),                                       // Ceuta and the Strait
+  K(10.0, -4.15, 35.55, 230, 34, 160), K(12.8, -4.15, 35.55, 240, 33, 158),                                   // across to Melilla
+  K(13.6, -5.355, 35.893, 9, 50, 240), K(20.6, -5.35, 35.893, 8, 52, 222),                                    // the EU's land border
+  K(21.6, -2.95, 35.29, 12, 48, 250), K(25.2, -2.95, 35.29, 11, 50, 262), K(26.2, -5.33, 35.89, 12, 48, 240), K(29.8, -5.33, 35.89, 11, 50, 232),  // history
+  K(30.8, -2.962, 35.292, 3.6, 58, 255, 0), K(37.6, -2.962, 35.29, 4.4, 56, 275),                            // the fences, close
+  K(38.6, -4.15, 35.55, 230, 34, 160), K(43.2, -4.15, 35.5, 220, 35, 165),                                    // the claim
+  K(44.2, -4.3, 35.18, 6, 54, 200), K(50.0, -4.3, 35.18, 5, 56, 220),                                        // the 85 m border
+  K(51.0, -4.4, 35.6, 200, 34, 165), K(DUR, -4.3, 35.6, 260, 32, 160)]);
+const CAM = t => { const c = CAMK(t); return { lon: c[0], lat: c[1], d: Math.exp(c[2]), tilt: c[3], head: c[4], dof: c[5] }; };
+
+function locator(a) {   // Spain + Morocco, the two cities marked
+  if (a <= .01) return; const x0 = Wd - 330, y0 = 470, w = 270, h = 300; g.save(); g.globalAlpha = a; g.fillStyle = 'rgba(8,16,26,.74)'; g.strokeStyle = 'rgba(246,238,224,.55)'; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(x0, y0, w, h, 12); g.fill(); g.stroke(); g.save(); g.beginPath(); g.roundRect(x0 + 4, y0 + 4, w - 8, h - 8, 10); g.clip();
+  const px = lo => x0 + (lo + 11) / 15 * w, py = la => y0 + (44.5 - la) / 15 * h;
+  for (const { n, r } of LOC) { g.fillStyle = n === 'Spain' ? 'rgba(255,210,74,.35)' : n === 'Morocco' ? 'rgba(255,90,74,.25)' : 'rgba(246,238,224,.12)'; g.strokeStyle = 'rgba(246,238,224,.6)'; g.lineWidth = 1.2;
+    g.beginPath(); r.forEach(([lo, la], i) => i ? g.lineTo(px(lo), py(la)) : g.moveTo(px(lo), py(la))); g.closePath(); g.fill(); g.stroke(); }
+  g.restore(); g.restore(); dot(px(CE[0]), py(CE[1]), 6, C.gold, a); dot(px(ME[0]), py(ME[1]), 6, C.gold, a);
+  txt('lsp', 'SPAIN', px(-3.6), py(40), { size: 26, w: 600, track: 6, col: C.gold2, a }); txt('lma', 'MOROCCO', px(-6.5), py(32), { size: 24, w: 600, track: 6, col: C.red2, a }); }
+
+function frame(t) {
+  O.clear(); setCam(CAM(t)); G.time.value = t;
+  const iC = Math.max(env(t, .2, 5.6, .2, .5), env(t, W('l03', .3), W('l04', 9), .3, .5) * (t < W('l04') || t > W('l04', 5) ? 1 : 0), env(t, W('l08', .2), DUR + 1, .4, .1));
+  showF(fC, t < 6 ? eo(seg(t, .2, 1.4)) : t < W('l04') ? eo(seg(t, W('l03', .3), W('l03', 1.6))) : 1, iC * (1 + 1.5 * (1 - seg(t, .2, 1.2))), 3);
+  const iM = Math.max(env(t, W('l02', 3.4), W('l02', 8.2), .3, .4), env(t, W('l04', .2), W('l04', 4.2), .3, .4), env(t, W('l05', .2), W('l06'), .3, .4), env(t, W('l08', .2), DUR + 1, .4, .1));
+  fM.forEach((f, i) => showF(f, i === 0 || (t > W('l05') && t < W('l06')) ? eo(seg(t, W('l05', .4 + i * .5), W('l05', 1.4 + i * .5))) + (i === 0 ? 1 : 0) : 0, iM * (i === 0 ? 1 : 1)));
+  arc.reveal(eio(seg(t, W('l02', 3.6), W('l02', 6.0))), env(t, W('l02', 3.5), W('l03'), .3, .5), 3); arc.u.phase.value = -t * 4;
+  pv.reveal(eo(seg(t, W('l07', 2.0), W('l07', 3.2))), env(t, W('l07', 1.8), W('l08'), .2, .4), 2);
+  fenceH.reveal(eo(seg(t, W('l05', 2.0), W('l05', 3.0))), env(t, W('l05', 1.9), W('l06'), .2, .4), 2);
+  Wo.composer.render();
+
+  const top = 250;
+  { const a = env(t, .25, 4.6, .25, .4); txt('h1', 'EUROPE', Wd / 2, top - 20, { size: 120, w: 600, col: C.eu, a });
+    txt('h2', 'IN AFRICA', Wd / 2, top + 84, { size: 96, w: 600, col: C.gold, a: env(t, 1.6, 4.6, .25, .4) });
+    const [x, y, v] = proj(-5.372, 35.9, .05); if (v) { txt('hs', 'SPAIN', x + 120, y + 20, { size: 34, w: 600, track: 8, col: C.gold2, a: env(t, .8, 4.6, .3, .4) }); txt('hm', 'MOROCCO', x - 130, y + 20, { size: 34, w: 600, track: 8, col: C.red2, a: env(t, .8, 4.6, .3, .4) }); } }
+  { const a = env(t, W('l02', .2), W('l03'), .3, .4);
+    const [cx, cy, cv] = proj(...CE, .05); if (cv) pin('pc', 'CEUTA', cx, cy, a, C.gold, 42, 110);
+    const [gx, gy, gv] = proj(...GIB, .05); if (gv) pin('pg', 'GIBRALTAR', gx, gy, a * seg(t, W('l02', 1.0), W('l02', 1.4)), C.ice, 28, 60);
+    const [mx, my, mv] = proj(...ME, .05); if (mv) pin('pm', 'MELILLA', mx, my, a * seg(t, W('l02', 4.6), W('l02', 5.0)), C.gold, 42, 110);
+    const p = projV(new THREE.Vector3(...[...(() => { const [a1, b1] = xz(...CE), [a2, b2] = xz(...ME); return [(a1 + a2) / 2, 23, (b1 + b2) / 2]; })()]));
+    if (p[2]) txt('km', '≈220 KM', p[0], p[1] - 20, { size: 50, w: 600, col: C.rule, a: a * seg(t, W('l02', 5.4), W('l02', 5.9)) });
+    txt('sp', 'SPAIN', Wd * .3, top + 40, { size: 40, w: 600, track: 10, col: C.gold2, a: a * seg(t, W('l02', 4.0), W('l02', 4.6)) });
+    txt('af', 'AFRICA', Wd * .7, top + 40, { size: 40, w: 600, track: 10, col: C.red2, a: a * seg(t, W('l02', 4.0), W('l02', 4.6)) });
+    locator(env(t, W('l02', 1.6), W('l02', 4.4), .3, .3)); }
+  { const a = env(t, W('l03', .1), W('l04'), .3, .4); txt('b1', 'SPAIN ⇄ MOROCCO', Wd / 2, top - 20, { size: 92, w: 600, col: C.rule, a });
+    txt('b2', "THE EU'S ONLY LAND BORDERS", Wd / 2, top + 50, { size: 46, w: 600, track: 4, col: C.eu, a: env(t, W('l03', 3.4), W('l04'), .3, .4) });
+    txt('b3', 'IN AFRICA', Wd / 2, top + 110, { size: 46, w: 600, track: 8, col: C.gold, a: env(t, W('l03', 3.8), W('l04'), .3, .4) });
+    const [x, y, v] = proj(-5.372, 35.9, .05); if (v) { txt('bs', 'SPAIN · EU', x + 140, y + 40, { size: 34, w: 600, track: 8, col: C.gold2, a }); txt('bm', 'MOROCCO', x - 150, y + 40, { size: 34, w: 600, track: 8, col: C.red2, a }); } }
+  { const a1 = env(t, W('l04', .1), W('l04', 4.4), .3, .3), a2 = env(t, W('l04', 4.6), W('l05'), .3, .4);
+    txt('y1', '1497', Wd / 2, top, { size: 130, w: 600, col: C.gold, a: a1 }); txt('y1b', 'MELILLA BECOMES SPANISH', Wd / 2, top + 66, { size: 42, w: 500, track: 8, col: C.rule, a: a1 });
+    txt('y2', '1415 → 1600s', Wd / 2, top, { size: 112, w: 600, col: C.gold, a: a2 }); txt('y2b', 'CEUTA: PORTUGAL, THEN SPAIN', Wd / 2, top + 66, { size: 42, w: 500, track: 8, col: C.rule, a: a2 }); }
+  { const a = env(t, W('l05', .1), W('l06'), .3, .4); txt('f1', 'FENCES', Wd / 2, top - 20, { size: 110, w: 600, col: C.rule, a });
+    txt('f2', 'UP TO 6 M · AND HIGHER', Wd / 2, top + 54, { size: 48, w: 600, track: 6, col: C.gold, a: env(t, W('l05', 1.8), W('l06'), .3, .4) });
+    const [x, y, v] = projV(geo(-2.971, 35.30, .06)); if (v) txt('f3', '6 M', x + 20, y - 20, { size: 44, w: 600, col: C.gold2, align: 'left', a: a * seg(t, W('l05', 2.6), W('l05', 3.0)) });
+    txt('f4', 'CAMERAS · DAY AND NIGHT', Wd / 2, top + 120, { size: 40, w: 500, track: 6, col: C.ice, a: env(t, W('l05', 4.6), W('l06'), .3, .4) }); }
+  { const a = env(t, W('l06', .1), W('l07'), .3, .4); txt('c1', 'TWO CLAIMS', Wd / 2, top - 20, { size: 110, w: 600, col: C.rule, a });
+    txt('c2', 'MOROCCO: "OURS"', Wd / 2, top + 54, { size: 48, w: 600, track: 4, col: C.red2, a: env(t, W('l06', .3), W('l07'), .3, .4) });
+    txt('c3', 'SPAIN: "SPANISH FOR CENTURIES"', Wd / 2, top + 114, { size: 48, w: 600, track: 4, col: C.gold2, a: env(t, W('l06', 2.4), W('l07'), .3, .4) });
+    const [cx, cy, cv] = proj(...CE, .05); if (cv) pin('qc', 'CEUTA', cx, cy, a, C.gold, 36, 80); const [mx, my, mv] = proj(...ME, .05); if (mv) pin('qm', 'MELILLA', mx, my, a, C.gold, 36, 80); }
+  { const a = env(t, W('l07', .1), W('l08'), .3, .4); txt('p1', '85 METRES', Wd / 2, top - 20, { size: 120, w: 600, col: C.red, a: a * seg(t, W('l07', 2.0), W('l07', 2.4)) });
+    txt('p2', 'ONE OF THE SHORTEST BORDERS ON EARTH', Wd / 2, top + 50, { size: 40, w: 500, track: 4, col: C.rule, a: env(t, W('l07', 3.0), W('l08'), .3, .4) });
+    const [x, y, v] = proj(...PV, .03); if (v) pin('pv', 'PEÑÓN DE VÉLEZ DE LA GOMERA', x, y, a, C.gold, 34, 120); }
+  { txt('e1', 'EUROPE', Wd / 2, top - 20, { size: 120, w: 600, col: C.eu, a: seg(t, W('l08', .1), W('l08', .5)) });
+    txt('e2', 'IN AFRICA', Wd / 2, top + 84, { size: 96, w: 600, col: C.gold, a: seg(t, W('l08', .6), W('l08', 1.0)) });
+    const a = seg(t, W('l08', .4), W('l08', .8)); const [cx, cy, cv] = proj(...CE, .05); if (cv) pin('ec', 'CEUTA', cx, cy, a, C.gold, 34, 80); const [mx, my, mv] = proj(...ME, .05); if (mv) pin('em', 'MELILLA', mx, my, a, C.gold, 34, 80); }
+  O.subtitles(CUES, t, C.gold);
+  txt('src', 'Imagery: Sentinel-2 cloudless 2016 by EOX (CC BY 4.0) · Terrain: AWS Terrain Tiles · Borders: Natural Earth · Relief ×2 · Fence lines approximate', Wd / 2, Ht - 36, { size: 20, w: 500, col: 'rgba(230,235,240,.75)', pass: true, blur: 4 });
+}
+await Promise.all([400, 500, 600, 700].map(w => document.fonts.load(`${w} 40px Barlow`))); await document.fonts.ready;
+window.DUR = T1 != null ? T1 - T0 : DUR; window.render = t => frame(t + T0);
+window.TEXTS = t => { window.render(t); return O.TX.map(o => ({ ...o })); };
+window.render(0); window.READY = true;
+</script></body></html>

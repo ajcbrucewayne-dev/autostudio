@@ -10,15 +10,16 @@ export async function makeWorld(o) {
   const Wd = innerWidth, Ht = innerHeight, Q = new URLSearchParams(location.search), SS = +(Q.get('ss') || 1.5);
   const J = u => fetch(u).then(r => r.json()), B = u => fetch(u).then(r => r.arrayBuffer());
   const meta = await J('assets/meta.json');
-  const [rRaw, dRaw] = await Promise.all([B('assets/mesh_r.bin'), B('assets/mesh_d.bin')]);
-  const HRb = new Float32Array(rRaw), HDb = new Float32Array(dRaw);
+  const [rRaw, dRaw, d2Raw] = await Promise.all([B('assets/mesh_r.bin'), B('assets/mesh_d.bin'), meta.D2 ? B('assets/mesh_d2.bin') : null]);
+  const HRb = new Float32Array(rRaw), HDb = new Float32Array(dRaw), HD2b = meta.D2 ? new Float32Array(d2Raw) : null;
+  const E2 = meta.D2 || [0, 0, 0, 0], [e0, e1, e2, e3] = E2, [EW, EH] = meta.mesh_d2 || [2, 2];
   const [RW, RH] = meta.mesh_r, [DW, DH] = meta.mesh_d, [r0, r1, r2, r3] = meta.R, [d0, d1, d2, d3] = meta.D, EX = o.ex ?? meta.ex;
   const LON0 = o.lon0 ?? (d0 + d1) / 2, LAT0 = o.lat0 ?? (d2 + d3) / 2, KX = 111.32 * Math.cos(meta.lat0 * D2R), KZ = 111.32;   // 1 unit = 1 km
   const xz = (lon, lat) => [(lon - LON0) * KX, -(lat - LAT0) * KZ];
   const ll = (x, z) => [LON0 + x / KX, LAT0 - z / KZ];
   function bil(buf, w, h, gx, gz) { const x0 = clamp(Math.floor(gx), 0, w - 2), z0 = clamp(Math.floor(gz), 0, h - 2), fx = clamp(gx - x0), fz = clamp(gz - z0);
     return (buf[z0 * w + x0] * (1 - fx) + buf[z0 * w + x0 + 1] * fx) * (1 - fz) + (buf[(z0 + 1) * w + x0] * (1 - fx) + buf[(z0 + 1) * w + x0 + 1] * fx) * fz; }
-  const hAt = (lon, lat) => lon > d0 && lon < d1 && lat > d2 && lat < d3 ? bil(HDb, DW, DH, (lon - d0) / (d1 - d0) * (DW - 1), (d3 - lat) / (d3 - d2) * (DH - 1))
+  const hAt = (lon, lat) => HD2b && lon > e0 && lon < e1 && lat > e2 && lat < e3 ? bil(HD2b, EW, EH, (lon - e0) / (e1 - e0) * (EW - 1), (e3 - lat) / (e3 - e2) * (EH - 1)) : lon > d0 && lon < d1 && lat > d2 && lat < d3 ? bil(HDb, DW, DH, (lon - d0) / (d1 - d0) * (DW - 1), (d3 - lat) / (d3 - d2) * (DH - 1))
     : bil(HRb, RW, RH, (lon - r0) / (r1 - r0) * (RW - 1), (r3 - lat) / (r3 - r2) * (RH - 1));
   const yOf = h => Math.max(h, 0) / 1000 * EX;
   const geo = (lon, lat, lift = 0) => { const [X, Z] = xz(lon, lat); return new THREE.Vector3(X, yOf(hAt(lon, lat)) + lift, Z); };
@@ -36,7 +37,8 @@ export async function makeWorld(o) {
   const tl = new THREE.TextureLoader(), load = u => new Promise((r, e) => tl.load(u, r, undefined, e));
   const names = ['albedo_r.jpg', 'albedo_d.jpg', 'normal_r.png', 'normal_d.png', 'height_r.png', 'height_d.png', 'shadow_r.png', 'shadow_d.png', meta.island_centre ? 'mask_d.png' : 'shadow_d.png'];
   const [albR, albD, nrmR, nrmD, hR, hD, shR, shD, mD] = await Promise.all(names.map(n => load('assets/' + n)));
-  for (const t of [albR, albD]) t.colorSpace = THREE.SRGBColorSpace;
+  const [albE, nrmE, shE] = meta.D2 ? await Promise.all(['albedo_d2.jpg', 'normal_d2.png', 'shadow_d2.png'].map(n => load('assets/' + n))) : [albD, nrmD, shD];
+  for (const t of [albR, albD, albE]) t.colorSpace = THREE.SRGBColorSpace; for (const t of [albE, nrmE, shE]) t.anisotropy = 8;
   for (const t of [albR, albD, nrmR, nrmD, shR, shD, mD]) { t.anisotropy = 8; }
   for (const t of [hR, hD]) { t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; }
   const [saz, sel] = meta.sun, SUNV = new THREE.Vector3(Math.sin(saz * D2R) * Math.cos(sel * D2R), Math.sin(sel * D2R), -Math.cos(saz * D2R) * Math.cos(sel * D2R)).normalize();
@@ -50,15 +52,16 @@ export async function makeWorld(o) {
   const mx = .08 * (r1 - r0), mz = .08 * (r3 - r2);
   const EDGE = `float edgeF(vec2 ll){ return 1. - smoothstep(${r2.toFixed(4)}, ${(r2 + mz).toFixed(4)}, ll.y) + smoothstep(${(r3 - mz).toFixed(4)}, ${r3.toFixed(4)}, ll.y)
       + 1. - smoothstep(${r0.toFixed(4)}, ${(r0 + mx).toFixed(4)}, ll.x) + smoothstep(${(r1 - mx).toFixed(4)}, ${r1.toFixed(4)}, ll.x); }`;
-  function terMat(det) {
+  function terMat(det, two = false) {
     return new THREE.ShaderMaterial({
-      uniforms: { tAlb: { value: det ? albD : albR }, tNrm: { value: det ? nrmD : nrmR }, tSh: { value: det ? shD : shR }, tMask: { value: mD }, tAlbR: { value: albR }, tNrmR: { value: nrmR }, tShR: { value: shR },
-        box: { value: new THREE.Vector4(...(det ? [d0, d2, d1, d3] : [r0, r2, r1, r3])) }, rbox: { value: new THREE.Vector4(r0, r2, r1, r3) }, det: { value: det ? 1 : 0 }, dbg: { value: +(Q.get('dbg') || 0) }, hasMask: { value: meta.island_centre && det ? 1 : 0 }, ...G },
+      uniforms: { tAlb: { value: two ? albE : det ? albD : albR }, tNrm: { value: two ? nrmE : det ? nrmD : nrmR }, tSh: { value: two ? shE : det ? shD : shR }, tMask: { value: mD }, tAlbR: { value: albR }, tNrmR: { value: nrmR }, tShR: { value: shR },
+        box: { value: new THREE.Vector4(...(two ? [e0, e2, e1, e3] : det ? [d0, d2, d1, d3] : [r0, r2, r1, r3])) }, rbox: { value: new THREE.Vector4(r0, r2, r1, r3) }, det: { value: det ? 1 : 0 }, dbg: { value: +(Q.get('dbg') || 0) }, hasMask: { value: meta.island_centre && det && !two ? 1 : 0 }, ...G },
       vertexShader: `attribute vec2 aLL; varying vec2 vLL; varying vec3 vW; void main(){ vLL = aLL; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `varying vec2 vLL; varying vec3 vW; uniform sampler2D tAlb, tNrm, tSh, tMask, tAlbR, tNrmR, tShR; uniform vec4 box, rbox; uniform float dbg, det, hasMask, glow, fogD, resY, sunK, ambK;
         uniform vec3 camP, sunV, glowCol, sunCol, ambCol; ${SKY} ${EDGE}
         void main(){
           if (det < .5 && vLL.x > ${(d0 + .002).toFixed(4)} && vLL.x < ${(d1 - .002).toFixed(4)} && vLL.y > ${(d2 + .002).toFixed(4)} && vLL.y < ${(d3 - .002).toFixed(4)}) discard;
+          if (det < .5 && ${meta.D2 ? 1 : 0} > 0 && vLL.x > ${(e0 + .002).toFixed(4)} && vLL.x < ${(e1 - .002).toFixed(4)} && vLL.y > ${(e2 + .002).toFixed(4)} && vLL.y < ${(e3 - .002).toFixed(4)}) discard;
           vec2 uv = (vLL - box.xy) / (box.zw - box.xy), ur = (vLL - rbox.xy) / (rbox.zw - rbox.xy);
           vec3 alb = texture2D(tAlb, uv).rgb; alb = pow(alb, vec3(2.2)); vec3 n = normalize(texture2D(tNrm, uv).rgb * 2. - 1.); float sh = texture2D(tSh, uv).r;
           if (det > .5) { float eb = min(min(uv.x, 1. - uv.x), min(uv.y, 1. - uv.y)); float fe = smoothstep(.0, .06, eb);
@@ -82,6 +85,7 @@ export async function makeWorld(o) {
   }
   terrain(HRb, RW, RH, meta.R, terMat(false), .003);
   terrain(HDb, DW, DH, meta.D, terMat(true));
+  if (HD2b) terrain(HD2b, EW, EH, meta.D2, terMat(true, true));
 
   // the sea: a translucent layer over the imagery (keeps reefs visible), sun glints, swell and surf at the shore
   const water = (() => {
