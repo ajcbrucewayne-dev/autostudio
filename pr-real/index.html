@@ -1,0 +1,110 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Point Roberts 3D</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<style>
+@font-face{font-family:Barlow;src:url(fonts/BarlowCondensed-Regular.ttf);font-weight:400}
+@font-face{font-family:Barlow;src:url(fonts/BarlowCondensed-Medium.ttf);font-weight:500}
+@font-face{font-family:Barlow;src:url(fonts/BarlowCondensed-SemiBold.ttf);font-weight:600}
+@font-face{font-family:Barlow;src:url(fonts/BarlowCondensed-Bold.ttf);font-weight:700}
+html,body{margin:0;background:#10233a;overflow:hidden}
+canvas{position:absolute;left:0;top:0}
+</style></head>
+<body>
+<script type="module">
+// Point Roberts in realistic 3D: the US town south of the 49th parallel that you can only drive to through Canada.
+import { makeWorld, makeOverlay } from './engine.js';
+import { clamp, lerp, seg, eo, eio, track, env } from '/core/lib.js';
+const Q = new URLSearchParams(location.search), T0 = +(Q.get('t0') || 0), T1 = Q.has('t1') ? +Q.get('t1') : null;
+const [CUES, ST] = await Promise.all(['out/cues.json', 'out/starts.json'].map(u => fetch(u).then(r => r.json())));
+const DUR = 54.0, W = (k, f = 0) => ST[k] + f;
+const Wo = await makeWorld({ sky: ['#163556', '#3f6f98', '#a3bccf', '#e4dccd'], haze: '#c8d2d8', sunCol: 0xfff2e0, ambCol: 0x8aa2c0, sunK: 3.0, ambK: 1.0, exposure: 1.45, fogK: 3.0,
+  seaShallow: '#2c6e78', seaDeep: '#0c3248', lon0: -123.0, lat0: 49.0 });
+const { THREE, G, geo, path, ribbon, setCam, proj, projV, xz, Wd, Ht } = Wo;
+const O = makeOverlay(Wd, Ht), { g, txt, dot, leader, pin } = O;
+const C = { gold: '#ffd24a', gold2: '#ffe59a', red: '#ff5a4a', red2: '#ff8a7a', rule: '#f6eee0', ice: '#e8f0f4', us: '#ffb35a', ca: '#ff7a6a' };
+const PR = [-123.055, 48.982], TYEE = [-123.0636, 49.0021], PEACE = [-122.7566, 49.0020], BLAINE = [-122.747, 48.993], TSAW = [-123.08, 49.02];
+// schematic route: Tyee Drive crossing → Tsawwassen → Hwy 17 / 99 → Peace Arch crossing → Blaine
+const ROUTE = [[-123.0636, 48.995], [-123.0636, 49.0021], [-123.065, 49.02], [-123.07, 49.04], [-123.055, 49.06], [-123.02, 49.075], [-122.97, 49.08],
+  [-122.92, 49.075], [-122.86, 49.06], [-122.81, 49.04], [-122.78, 49.02], [-122.7566, 49.0020], [-122.75, 48.995], [-122.747, 48.993]];
+const kx = Math.cos(49 * Math.PI / 180), segL = ROUTE.slice(1).map((p, i) => Math.hypot((p[0] - ROUTE[i][0]) * kx, p[1] - ROUTE[i][1])), LT = segL.reduce((a, b) => a + b);
+const along = u => { let d = clamp(u) * LT; for (let i = 0; i < segL.length; i++) { if (d <= segL[i] || i === segL.length - 1) { const f = clamp(d / segL[i]); return [lerp(ROUTE[i][0], ROUTE[i + 1][0], f), lerp(ROUTE[i][1], ROUTE[i + 1][1], f)]; } d -= segL[i]; } };
+
+// ---------- the 49th parallel ----------
+const parW = { core: path([[-123.32, 49.0002], [-121.92, 49.0002]], { col: 0xffd24a, pxW: 3.5, k: 1.4, base: 1.6, lift: .03, step: .002 }),
+  glow: path([[-123.32, 49.0002], [-121.92, 49.0002]], { col: 0xffb84a, pxW: 18, k: 3, base: .45, lift: .03, step: .002 }) };
+const parPR = { core: path([[-123.098, 49.0002], [-123.021, 49.0002]], { col: 0xff5a4a, pxW: 5, k: 1.5, base: 1.8, lift: .02, step: .0003 }),
+  glow: path([[-123.098, 49.0002], [-123.021, 49.0002]], { col: 0xff5a4a, pxW: 22, k: 3, base: .5, lift: .02, step: .0003 }) };
+const route = { core: path(ROUTE, { col: 0xf6eee0, pxW: 3.5, k: 1.4, base: 1.5, lift: .03, step: .001 }), glow: path(ROUTE, { col: 0xd9e6ee, pxW: 14, k: 3, base: .35, lift: .03, step: .001 }) };
+const show = (o, p, i, head = 0) => { o.core.reveal(p, i, head); o.glow.reveal(p, i * .8); };
+
+// ---------- camera (head 0 = looking north, towards Canada) ----------
+const K = (t, lon, lat, d, tilt, head) => [t, [lon, lat, Math.log(d), tilt, head]];
+const CAMK = track([
+  K(0, -123.058, 48.978, 14, 48, -8), K(5.4, -123.058, 48.98, 12.5, 50, 4),               // hook: over the tip, Canada beyond the line
+  K(6.4, -123.056, 48.982, 8.5, 50, 14), K(11.6, -123.056, 48.984, 7.6, 52, 26),          // Point Roberts
+  K(12.8, -122.95, 48.995, 55, 42, 4), K(16.0, -122.85, 49.02, 85, 38, 0), K(19.0, -122.8, 49.02, 95, 36, -4),   // 1846: the line across the region
+  K(20.2, -123.058, 48.982, 15, 48, -16), K(26.0, -123.058, 48.984, 13, 50, -22),        // sliced
+  K(27.6, -122.93, 49.026, 34, 50, 78), K(33.2, -122.925, 49.026, 36, 49, 84),                 // the drive: looking east, Point Roberts at the bottom, Blaine at the top
+  K(34.2, -122.925, 49.026, 37, 49, 84), K(39.2, -122.935, 49.026, 39, 48, 72),               // the bus
+  K(40.4, -123.064, 48.996, 6.5, 52, 6), K(45.4, -123.064, 48.996, 5.4, 54, 16),           // the closed crossing
+  K(46.4, -123.058, 48.978, 14, 48, 0), K(DUR, -123.058, 48.978, 14, 48, -8)]);           // ask + loop back to frame 1
+const CAM = t => { const c = CAMK(t); return { lon: c[0], lat: c[1], d: Math.exp(c[2]), tilt: c[3], head: c[4] }; };
+
+function frame(t) {
+  O.clear(); setCam(CAM(t)); G.time.value = t;
+  const iPR = Math.max((t < 1 ? 1 : env(t, 0, 12.4, .01, .5)), env(t, 19.8, 26.6, .3, .5), env(t, 40, DUR + 1, .3, .1));
+  show(parPR, t < 12 ? 1 : t < 26.6 ? eo(seg(t, 20.0, 21.8)) : 1, iPR * (1 + 1.6 * (1 - seg(t, 0, 1.0))), 3);
+  show(parW, eio(seg(t, 15.4, 17.6)), env(t, 15.3, 19.9, .2, .4) * 1.2, 3);
+  show(route, eio(seg(t, 28.9, 32.9)), env(t, 28.8, 39.8, .2, .4), 3);
+  Wo.composer.render();
+
+  const top = 250, P = (ll, lift = .05) => proj(ll[0], ll[1], lift);
+  // hook
+  { const a = t < 1 ? 1 : env(t, .02, 5.6, .02, .4); txt('h1', 'AN AMERICAN TOWN', Wd / 2, top - 20, { size: 104, w: 600, col: C.rule, a });
+    txt('h2', "YOU CAN'T DRIVE TO", Wd / 2, top + 80, { size: 84, w: 600, col: C.red, a: t < 1 ? 1 : env(t, .9, 5.6, .2, .4) });
+    const [ux, uy, uv] = P([-123.05, 48.979]); if (uv) txt('hu', 'USA', ux, uy, { size: 54, w: 700, track: 14, col: C.us, a });
+    const [cx, cy, cv] = P([-123.06, 49.012]); if (cv) txt('hc', 'CANADA', cx, cy, { size: 50, w: 700, track: 14, col: C.ice, a }); }
+  // Point Roberts
+  { const a = env(t, W('l02', .1), W('l03'), .3, .4); const [x, y, v] = P(PR); if (v) pin('pp', 'POINT ROBERTS, WA', x, y, a, C.gold, 44, 120);
+    txt('n1', '≈13 KM²', Wd / 2, top - 20, { size: 110, w: 600, col: C.rule, a: env(t, 8.4, W('l03'), .25, .4) });
+    txt('n2', '≈1,200 PEOPLE', Wd / 2, top + 60, { size: 60, w: 600, track: 4, col: C.gold, a: env(t, 10.4, W('l03'), .25, .4) }); }
+  // 1846
+  { const a = env(t, W('l03', .1), W('l04'), .3, .4); txt('y1', '1846', Wd / 2, top - 20, { size: 140, w: 600, col: C.gold, a });
+    txt('y2', 'THE 49TH PARALLEL', Wd / 2, top + 70, { size: 56, w: 600, track: 6, col: C.rule, a: env(t, 17.2, W('l04'), .3, .4) });
+    const [bx, by, bv] = P([-122.55, 49.09]); if (bv) txt('yb', 'BRITISH → CANADA', bx, by, { size: 34, w: 600, track: 6, col: C.ice, a: env(t, 17.6, W('l04'), .3, .4) });
+    const [ax, ay, av] = P([-122.55, 48.9]); if (av) txt('ya', 'AMERICAN', ax, ay, { size: 34, w: 600, track: 6, col: C.us, a: env(t, 17.6, W('l04'), .3, .4) }); }
+  // sliced
+  { const a = env(t, W('l04', .1), W('l05'), .3, .4); txt('s1', 'SLICED OFF', Wd / 2, top - 20, { size: 110, w: 600, col: C.red, a: env(t, 21.6, W('l05'), .2, .4) });
+    const [ux, uy, uv] = P([-123.05, 48.979]); if (uv) txt('su', 'AMERICAN SIDE', ux, uy, { size: 46, w: 700, track: 10, col: C.us, a: env(t, 24.6, W('l05'), .3, .4) });
+    const [cx, cy, cv] = P([-123.07, 49.012]); if (cv) txt('sc', 'CANADA', cx, cy, { size: 46, w: 700, track: 10, col: C.ice, a }); }
+  // the drive
+  { const a = env(t, W('l05', .1), W('l06'), .3, .4); txt('d1', '≈40 KM', Wd / 2, top - 20, { size: 120, w: 600, col: C.rule, a: env(t, 28.8, W('l06'), .2, .4) });
+    txt('d2', 'THROUGH CANADA', Wd / 2, top + 70, { size: 56, w: 600, track: 6, col: C.ice, a: env(t, 29.4, W('l06'), .3, .4) });
+    txt('d3', '2 BORDER CROSSINGS', Wd / 2, top + 140, { size: 50, w: 600, track: 4, col: C.red2, a: env(t, 32.4, W('l06'), .3, .4) });
+    [[TYEE, 29.05, 'k1'], [PEACE, 32.6, 'k2']].forEach(([ll, t0, id]) => { const [x, y, v] = P(ll, .06); const ak = env(t, t0, 39.8, .15, .4); if (v && ak > 0) { dot(x, y, 10 + 18 * (1 - seg(t, t0, t0 + .4)), C.red, ak); txt(id, 'BORDER', x, y - 34, { size: 28, w: 700, track: 4, col: C.red2, a: ak }); } });
+    const [px, py, pv] = P(PR); if (pv) txt('dp', 'POINT ROBERTS', px - 70, py + 50, { size: 32, w: 600, track: 6, col: C.gold2, a: env(t, 27.4, 39.8, .3, .4) });
+    const [bx, by, bv] = P(BLAINE); if (bv) txt('db', 'BLAINE, WA', bx, by + 60, { size: 32, w: 600, track: 6, col: C.gold2, a: env(t, 32.0, 39.8, .3, .4) });
+    txt('rs', 'ROUTE SCHEMATIC', 64, Ht - 330, { size: 22, w: 500, track: 4, col: C.ice, align: 'left', a: env(t, 28.9, 39.8, .3, .4), pass: true }); }
+  // the bus
+  { const a = env(t, W('l06', .1), W('l07'), .3, .4); txt('b1', 'SCHOOL BUS', Wd / 2, top - 20, { size: 104, w: 600, col: C.gold, a });
+    const n = Math.min(4, Math.floor(seg(t, 34.4, 39.0) * 4 + (t > 37.05 ? 1 : 0))); txt('b2', `${Math.max(n, 0)} / 4 CROSSINGS A DAY`, Wd / 2, top + 70, { size: 54, w: 600, track: 4, col: C.red2, a: env(t, 35.0, W('l07'), .3, .4) });
+    if (t > 34.2 && t < 39.8) { const k = seg(t, 34.2, 39.2), loop = (k * 2) % 2, u = loop < 1 ? eio(loop) : 1 - eio(loop - 1); const [x, y, v] = P(along(u), .08); if (v) { dot(x, y, 22, 'rgba(255,211,77,.35)', a); dot(x, y, 12, '#ffd34d', a); } } }
+  // closed
+  { const a = env(t, W('l07', .1), W('l08'), .3, .4); txt('c1', 'BORDER CLOSED', Wd / 2, top - 20, { size: 104, w: 600, col: C.red, a: env(t, 40.8, W('l08'), .2, .4) });
+    txt('c2', '2020 – 2021', Wd / 2, top + 66, { size: 56, w: 600, track: 6, col: C.rule, a: env(t, 41.2, W('l08'), .3, .4) });
+    txt('c3', 'CUT OFF BY LAND FOR 18+ MONTHS', Wd / 2, top + 130, { size: 42, w: 600, track: 4, col: C.gold, a: env(t, 43.1, W('l08'), .3, .4) });
+    const [x, y, v] = P(TYEE, .02); if (v && a > 0) { dot(x, y, 14, C.red, a); txt('cx', '✕', x, y - 60, { size: 90, w: 700, col: C.red, a: a * seg(t, 40.9, 41.2) }); } }
+  // ask
+  { txt('e1', 'NEED A PASSPORT', Wd / 2, top - 20, { size: 100, w: 600, col: C.rule, a: seg(t, W('l08', .1), W('l08', .5)) });
+    txt('e2', 'TO SHOP IN AMERICA?', Wd / 2, top + 76, { size: 76, w: 600, col: C.gold, a: seg(t, W('l08', 1.4), W('l08', 1.8)) });
+    const a = seg(t, W('l08', .4), W('l08', .8)); const [ux, uy, uv] = P([-123.05, 48.979]); if (uv) txt('eu', 'USA', ux, uy, { size: 46, w: 700, track: 14, col: C.us, a });
+    const [cx, cy, cv] = P([-123.0, 49.04]); if (cv) txt('ec', 'CANADA', cx, cy, { size: 46, w: 700, track: 14, col: C.ice, a }); }
+  O.subtitles(CUES, t, C.gold);
+  txt('src', 'Imagery: Sentinel-2 cloudless 2016 by EOX (CC BY 4.0) · Terrain: AWS Terrain Tiles · Relief ×2 · Route schematic', Wd / 2, Ht - 36, { size: 20, w: 500, col: 'rgba(230,235,240,.75)', pass: true, blur: 4 });
+}
+await Promise.all([400, 500, 600, 700].map(w => document.fonts.load(`${w} 40px Barlow`))); await document.fonts.ready;
+window.DUR = T1 != null ? T1 - T0 : DUR; window.render = t => frame(t + T0);
+window.TEXTS = t => { window.render(t); return O.TX.map(o => ({ ...o })); };
+window.render(0); window.READY = true;
+</script></body></html>

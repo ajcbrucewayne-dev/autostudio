@@ -15,6 +15,8 @@ CFG = {
   'cm-real': dict(R=[-6.3, -2.6, 34.95, 36.25], D=[-5.43, -5.26, 35.83, 35.93], tr=('cm_r', 10), td=('cm_c', 13), sr=('cm_region', 11), sd=('cm_ceuta', 14),
                   D2=[-3.02, -2.88, 35.25, 35.33], td2=('cm_m', 13), sd2=('cm_melilla', 14), px_d2=1600, mesh_d2=(400, 280),
                   px_r=3000, px_d=2000, mesh_r=(800, 340), mesh_d=(480, 340), ex=2.0, sun=(240, 32), mask=None, grade=(1.04, .86), gamma=1.0),
+  'pr-real': dict(R=[-124.3, -121.9, 48.45, 49.65], D=[-123.32, -122.68, 48.9, 49.16], tr=('pr_r', 10), td=('pr_d', 13), sr=('pointroberts_r', 11), sd=('pointroberts_d', 13),
+                  px_r=3000, px_d=2600, mesh_r=(700, 520), mesh_d=(700, 430), ex=2.0, sun=(230, 32), mask=None, grade=(1.06, 1.0), gamma=.8, hmin=-420, sea_clean=True),
 }
 film = sys.argv[1]; C = CFG[film]; OUT = os.path.join(ROOT, film, 'assets'); os.makedirs(OUT, exist_ok=True)
 def merc(LO, LA, z): n = 2 ** z; return (LO + 180) / 360 * n * 256, (1 - np.log(np.tan(np.radians(LA)) + 1 / np.cos(np.radians(LA))) / math.pi) / 2 * n * 256
@@ -55,9 +57,18 @@ for key, box, (td, tz), (sd, sz), px, msz in JOBS:
     if key != 'r' and C.get('spike_wide'):   # detail vs the coarse regional terrain: anything >250 m above it is a tile artefact
         Tr, rx0, ry0 = mosaic(os.path.join(ROOT, 'geo3d', 'data', C['tr'][0]), C['tr'][1], 'png', True); Hr = gaussian_filter(resample(Tr, rx0, ry0, C['tr'][1], box, w, h), 6)
         b2 = (H - Hr) > 250; H[b2] = Hr[b2]; print('detail vs region fixed', int(b2.sum()))
+    if C.get('hmin') is not None: print(key, 'below hmin', int((H < C['hmin']).sum())); H = np.maximum(H, C['hmin'])
     print(key, 'spikes fixed', int(bad.sum()))
     S, sx0, sy0 = mosaic(os.path.join(ROOT, 'assets', 's2', sd), sz, 'jpg'); A = grade((resample(S, sx0, sy0, sz, box, w, h) / 255) ** C.get('gamma', 1), *C['grade'])
     cx = (box[1] - box[0]) * kx / w; cz = (box[3] - box[2]) * 111320 / h
+    if C.get('sea_clean'):   # cloud shadows on open water: replace dark sea blobs with the local median sea colour
+        from scipy.ndimage import median_filter as mf, zoom, binary_dilation
+        f = 4; As = A[::f, ::f]; Ms = np.dstack([mf(As[..., c], 41) for c in range(3)]); M = np.dstack([zoom(Ms[..., c], (A.shape[0] / Ms.shape[0], A.shape[1] / Ms.shape[1]), order=1) for c in range(3)])[:A.shape[0], :A.shape[1]]
+        water = (H < .5) & (A[..., 2] >= A[..., 0] * .95); bad = binary_dilation(water & (A.mean(-1) < M.mean(-1) * .85), iterations=6) & water; wb = gaussian_filter(bad.astype(np.float32), 4)[..., None]
+        A = A * (1 - wb) + M * wb; print(key, 'sea blobs cleaned', int(bad.sum()))
+        if key != 'r':   # little 1-2 m bumps under open water make the sea see-through: flatten them so the regional bathymetry is used
+            Tr, rx0, ry0 = mosaic(os.path.join(ROOT, 'geo3d', 'data', C['tr'][0]), C['tr'][1], 'png', True); Hr = resample(Tr, rx0, ry0, C['tr'][1], box, w, h)
+            sea = binary_dilation((A[..., 2] >= A[..., 0] * .95) & (A.mean(-1) < .35) & (H < 4) & (Hr < -3), iterations=2) & (H < 4) & (Hr < 0); H[sea] = np.minimum(H[sea], 0); print(key, 'sea flattened', int(sea.sum()))
     if C.get('warm'): A = np.clip(A * np.array(C['warm']), 0, 1)
     if C.get('delight'):     # lift the shadows baked into the photo (low Arctic sun): equalise local brightness
         L = gaussian_filter(A.mean(-1), 18 if key == 'd' else 10); gain = np.clip((C['delight'] / np.maximum(L, .02)) ** .85, 1, 3.2)
