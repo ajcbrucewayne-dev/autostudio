@@ -18,7 +18,7 @@ import { clamp, lerp, seg, eo, eio, track, env } from '/core/lib.js';
 const Q = new URLSearchParams(location.search), T0 = +(Q.get('t0') || 0), T1 = Q.has('t1') ? +Q.get('t1') : null;
 const [CUES, ST] = await Promise.all(['out/cues.json', 'out/starts.json'].map(u => fetch(u).then(r => r.json())));
 const DUR = 58.1, W = (k, f = 0) => ST[k] + f;
-const Wo = await makeWorld({ sky: ['#1d3a5e', '#4d7aa6', '#b9c9d4', '#ecdcc6'], haze: '#d9d0c4', sunCol: 0xfff0da, ambCol: 0x9aa8bc, sunK: 2.0, ambK: .6, exposure: .72, fogK: 3.0, bloom: .25,
+const Wo = await makeWorld({ sky: ['#1d3a5e', '#4d7aa6', '#b9c9d4', '#ecdcc6'], haze: '#d9d0c4', sunCol: 0xfff0da, ambCol: 0x9aa8bc, sunK: 2.0, ambK: .6, exposure: 1.0, fogK: 3.0, bloom: .25,
   seaShallow: '#6a8a8a', seaDeep: '#2a4a5a', lon0: -115.8, lat0: 37.25 });
 const { THREE, G, geo, path, ribbon, setCam, proj, xz, Wd, Ht } = Wo;
 const O = makeOverlay(Wd, Ht), { g, txt, dot, leader, pin } = O;
