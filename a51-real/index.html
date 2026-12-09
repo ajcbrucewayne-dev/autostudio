@@ -18,12 +18,12 @@ import { clamp, lerp, seg, eo, eio, track, env } from '/core/lib.js';
 const Q = new URLSearchParams(location.search), T0 = +(Q.get('t0') || 0), T1 = Q.has('t1') ? +Q.get('t1') : null;
 const [CUES, ST] = await Promise.all(['out/cues.json', 'out/starts.json'].map(u => fetch(u).then(r => r.json())));
 const DUR = 58.1, W = (k, f = 0) => ST[k] + f;
-const Wo = await makeWorld({ sky: ['#1d3a5e', '#4d7aa6', '#b9c9d4', '#ecdcc6'], haze: '#d9d0c4', sunCol: 0xfff0da, ambCol: 0x9aa8bc, sunK: 3.0, ambK: 1.0, exposure: 1.4, fogK: 3.0,
+const Wo = await makeWorld({ sky: ['#1d3a5e', '#4d7aa6', '#b9c9d4', '#ecdcc6'], haze: '#d9d0c4', sunCol: 0xfff0da, ambCol: 0x9aa8bc, sunK: 2.0, ambK: .6, exposure: .72, fogK: 3.0, bloom: .25,
   seaShallow: '#6a8a8a', seaDeep: '#2a4a5a', lon0: -115.8, lat0: 37.25 });
 const { THREE, G, geo, path, ribbon, setCam, proj, xz, Wd, Ht } = Wo;
 const O = makeOverlay(Wd, Ht), { g, txt, dot, leader, pin } = O;
 const C = { gold: '#ffd24a', gold2: '#ffe59a', red: '#ff4a3d', red2: '#ff8a7a', rule: '#f6eee0', ice: '#e8f0f4', green: '#9dff9a' };
-const BASE = [-115.811, 37.235], LAKE = [-115.80, 37.267];
+const BASE = [-115.812, 37.240], LAKE = [-115.80, 37.274];
 // perimeter: an approximate box around the Groom Lake valley (drawn as a dashed warning line)
 const PER = [[-115.98, 37.12], [-115.62, 37.12], [-115.62, 37.40], [-115.98, 37.40], [-115.98, 37.12]];
 const per = { core: path(PER, { col: 0xff4a3d, pxW: 4, k: 1.4, base: 1.6, lift: .06, step: .002 }), glow: path(PER, { col: 0xff4a3d, pxW: 18, k: 3, base: .4, lift: .06, step: .002 }) };
@@ -38,7 +38,7 @@ const K = (t, lon, lat, d, tilt, head) => [t, [lon, lat, Math.log(d), tilt, head
 const CAMK = track([
   K(0, -115.806, 37.245, 13, 52, -20), K(6.6, -115.806, 37.247, 11.5, 54, -8),                 // hook: over the lakebed and the base
   K(7.6, -115.8, 37.24, 60, 42, -10), K(13.6, -115.75, 37.22, 85, 40, 10),                       // Groom Lake in its valley
-  K(14.6, -115.81, 37.238, 7.5, 54, 20), K(21.6, -115.81, 37.24, 6.5, 56, 34),                    // 1955: the U-2
+  K(14.6, -115.808, 37.24, 11, 52, 20), K(21.6, -115.808, 37.242, 10, 54, 34),                    // 1955: the U-2
   K(22.6, -115.8, 37.25, 30, 58, 30), K(30.6, -115.8, 37.25, 34, 60, 46),                         // UFO reports
   K(31.4, -115.72, 37.16, 46, 50, 140), K(36.8, -115.76, 37.19, 40, 52, 150),                     // Janet from Las Vegas
   K(37.6, -115.8, 37.26, 62, 48, 170), K(43.8, -115.8, 37.26, 66, 46, 186),                       // the perimeter
@@ -74,38 +74,38 @@ function frame(t) {
   const top = 250, P = (ll, lift = .05) => proj(ll[0], ll[1], lift);
   const pinA = Math.max(t < 1 ? 1 : env(t, 0, 7.0, .01, .4), env(t, W('l08', .2), DUR + 1, .3, .1));
   { const [x, y, v] = P(BASE); if (v) { const pu = 1 + .25 * Math.sin(t * 5); dot(x, y, 26 * pu, 'rgba(255,74,61,.35)', pinA); pin('pb', 'AREA 51', x, y, pinA, C.red, 46, 150); } }
-  { const a = t < 1 ? 1 : env(t, .02, 6.8, .02, .4); txt('h1', 'THE SECRET BASE', Wd / 2, top - 20, { size: 104, w: 600, col: C.rule, a });
-    txt('h2', 'THAT "DIDN\'T EXIST"', Wd / 2, top + 80, { size: 84, w: 600, col: C.red, a }); }
+  { const a = t < 1 ? 1 : env(t, .02, 6.8, .02, .4); txt('h1', 'THE SECRET BASE', Wd / 2, top - 20, { size: 104, w: 600, blur: 10, col: C.rule, a });
+    txt('h2', 'THAT "DIDN\'T EXIST"', Wd / 2, top + 80, { size: 84, w: 600, blur: 10, col: C.red, a }); }
   // Groom Lake
   { const a = env(t, W('l02', .2), W('l03'), .3, .4); const [x, y, v] = P(LAKE); if (v) pin('pl', 'GROOM LAKE', x, y, a, C.gold, 42, 110);
-    txt('n1', 'NEVADA, USA', Wd / 2, top - 20, { size: 96, w: 600, col: C.rule, a: env(t, W('l02', .8), W('l03'), .3, .4) });
-    txt('n2', 'LAS VEGAS ≈ 130 KM', Wd / 2, top + 60, { size: 54, w: 600, track: 4, col: C.gold, a: env(t, W('l02', 4.4), W('l03'), .3, .4) }); }
+    txt('n1', 'NEVADA, USA', Wd / 2, top - 20, { size: 96, w: 600, blur: 10, col: C.rule, a: env(t, W('l02', .8), W('l03'), .3, .4) });
+    txt('n2', 'LAS VEGAS ≈ 130 KM', Wd / 2, top + 60, { size: 54, w: 600, blur: 10, track: 4, col: C.gold, a: env(t, W('l02', 4.4), W('l03'), .3, .4) }); }
   // 1955 + U-2
-  { const a = env(t, W('l03', .1), W('l04'), .3, .4); txt('u1', '1955', Wd / 2, top - 20, { size: 140, w: 600, col: C.gold, a });
-    txt('u2', 'CIA SPY PLANE: THE U-2', Wd / 2, top + 70, { size: 54, w: 600, track: 4, col: C.rule, a: env(t, W('l03', 4.6), W('l04'), .3, .4) });
+  { const a = env(t, W('l03', .1), W('l04'), .3, .4); txt('u1', '1955', Wd / 2, top - 20, { size: 140, w: 600, blur: 10, col: C.gold, a });
+    txt('u2', 'CIA SPY PLANE: THE U-2', Wd / 2, top + 70, { size: 54, w: 600, blur: 10, track: 4, col: C.rule, a: env(t, W('l03', 4.6), W('l04'), .3, .4) });
     const k = seg(t, W('l03', 4.2), W('l04', .2)); plane(lerp(Wd + 200, -200, k), lerp(1150, 820, k), 2.2, -Math.PI / 2 - .25, a * (k > 0 && k < 1 ? 1 : 0)); }
   // UFO reports
-  { const a = env(t, W('l04', .1), W('l05'), .3, .4); txt('f1', 'UFO?', Wd / 2, top - 20, { size: 140, w: 600, col: C.green, a });
-    txt('f2', 'A CIA STUDY LINKED MANY', Wd / 2, top + 70, { size: 46, w: 600, track: 3, col: C.rule, a: env(t, W('l04', 3.4), W('l05'), .3, .4) });
-    txt('f3', 'SIGHTINGS TO SPY PLANES', Wd / 2, top + 126, { size: 46, w: 600, track: 3, col: C.rule, a: env(t, W('l04', 3.8), W('l05'), .3, .4) });
+  { const a = env(t, W('l04', .1), W('l05'), .3, .4); txt('f1', 'UFO?', Wd / 2, top - 20, { size: 140, w: 600, blur: 10, col: C.green, a });
+    txt('f2', 'A CIA STUDY LINKED MANY', Wd / 2, top + 70, { size: 46, w: 600, blur: 10, track: 3, col: C.rule, a: env(t, W('l04', 3.4), W('l05'), .3, .4) });
+    txt('f3', 'SIGHTINGS TO SPY PLANES', Wd / 2, top + 126, { size: 46, w: 600, blur: 10, track: 3, col: C.rule, a: env(t, W('l04', 3.8), W('l05'), .3, .4) });
     const k = seg(t, W('l04', .3), W('l05')); plane(lerp(-160, Wd + 160, k), 760 - 60 * Math.sin(k * 3), 1.2, Math.PI / 2 - .1, a, '#0b0d10');
     for (let i = 0; i < 3; i++) { const kk = seg(t, W('l04', 1 + i * .8), W('l04', 1.4 + i * .8)); dot(260 + i * 280, 980 - i * 70, 10 + 30 * kk, 'rgba(157,255,154,' + (.5 * (1 - kk)) + ')', a); } }
   // Janet
-  { const a = env(t, W('l05', .1), W('l06'), .3, .4); txt('j1', '"JANET"', Wd / 2, top - 20, { size: 120, w: 600, col: C.rule, a });
-    txt('j2', 'UNMARKED JETS FROM LAS VEGAS', Wd / 2, top + 66, { size: 46, w: 600, track: 3, col: C.gold, a: env(t, W('l05', 1.4), W('l06'), .3, .4) });
+  { const a = env(t, W('l05', .1), W('l06'), .3, .4); txt('j1', '"JANET"', Wd / 2, top - 20, { size: 120, w: 600, blur: 10, col: C.rule, a });
+    txt('j2', 'UNMARKED JETS FROM LAS VEGAS', Wd / 2, top + 66, { size: 46, w: 600, blur: 10, track: 3, col: C.gold, a: env(t, W('l05', 1.4), W('l06'), .3, .4) });
     const k = eio(seg(t, W('l05', .4), W('l05', 4.6))), i = Math.min(58, Math.floor(k * 59)); const [lo, la] = JAN[i]; const [x, y, v] = proj(lo, la, .05 + 3.5 * (1 - k) * Math.sin(Math.PI * k));
     if (v && k > 0 && k < 1) { dot(x, y, 20, 'rgba(255,255,255,.35)', a); dot(x, y, 9, '#ffffff', a); }
     const [bx, by, bv] = P(BASE); if (bv) pin('jb', 'RUNWAYS', bx, by, a * seg(t, W('l05', 3.4), W('l05', 3.8)), C.gold2, 32, 70); }
   // perimeter + sign
-  { const a = env(t, W('l06', .1), W('l07'), .3, .4); txt('p1', 'NO ENTRY', Wd / 2, top - 20, { size: 120, w: 600, col: C.red, a: env(t, W('l06', .1), W('l06', 2.6), .3, .3) });
+  { const a = env(t, W('l06', .1), W('l07'), .3, .4); txt('p1', 'NO ENTRY', Wd / 2, top - 20, { size: 120, w: 600, blur: 10, col: C.red, a: env(t, W('l06', .1), W('l06', 2.6), .3, .3) });
     sign(env(t, W('l06', 2.8), W('l07'), .25, .3));
     txt('p2', 'PERIMETER LINE APPROXIMATE', Wd - 64, Ht - 330, { size: 22, w: 500, track: 4, col: C.ice, align: 'right', a: env(t, W('l06', .2), W('l06', 2.8), .3, .3), pass: true }); }
   // 2013
   { const a = env(t, W('l07', .1), W('l08'), .3, .4); g.save(); g.globalAlpha = a * .45; g.fillStyle = '#000'; g.fillRect(0, 0, Wd, Ht); g.restore();
-    txt('d0', '2013', Wd / 2, top - 20, { size: 140, w: 600, col: C.gold, a }); doc(env(t, W('l07', .4), W('l08'), .3, .4), t); }
+    txt('d0', '2013', Wd / 2, top - 20, { size: 140, w: 600, blur: 10, col: C.gold, a }); doc(env(t, W('l07', .4), W('l08'), .3, .4), t); }
   // ask
-  { txt('e1', 'NO ALIENS IN THE FILES', Wd / 2, top - 20, { size: 84, w: 600, col: C.rule, a: seg(t, W('l08', .1), W('l08', .5)) });
-    txt('e2', "SO WHAT'S THERE NOW?", Wd / 2, top + 76, { size: 78, w: 600, col: C.red, a: seg(t, W('l08', 1.6), W('l08', 2.0)) }); }
+  { txt('e1', 'NO ALIENS IN THE FILES', Wd / 2, top - 20, { size: 84, w: 600, blur: 10, col: C.rule, a: seg(t, W('l08', .1), W('l08', .5)) });
+    txt('e2', "SO WHAT'S THERE NOW?", Wd / 2, top + 76, { size: 78, w: 600, blur: 10, col: C.red, a: seg(t, W('l08', 1.6), W('l08', 2.0)) }); }
   O.subtitles(CUES, t, C.gold);
   txt('src', 'Imagery: Sentinel-2 cloudless 2016 by EOX (CC BY 4.0) · Terrain: AWS Terrain Tiles · Relief ×2 · Sign and paths illustrative', Wd / 2, Ht - 36, { size: 20, w: 500, col: 'rgba(230,235,240,.75)', pass: true, blur: 4 });
 }

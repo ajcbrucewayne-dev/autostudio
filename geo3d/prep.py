@@ -18,7 +18,7 @@ CFG = {
   'pr-real': dict(R=[-124.3, -121.9, 48.45, 49.65], D=[-123.32, -122.68, 48.9, 49.16], tr=('pr_r', 10), td=('pr_d', 13), sr=('pointroberts_r', 11), sd=('pointroberts_d', 13),
                   px_r=3000, px_d=2600, mesh_r=(700, 520), mesh_d=(700, 430), ex=2.0, sun=(230, 32), mask=None, grade=(1.06, 1.0), gamma=.8, hmin=-420, sea_clean=True),
   'a51-real': dict(R=[-116.4, -115.2, 36.9, 37.6], D=[-115.9, -115.74, 37.19, 37.3], tr=('a51_r', 10), td=('a51_d', 13), sr=('a51_region', 11), sd=('a51_groom', 14),
-                  px_r=2600, px_d=2000, mesh_r=(700, 510), mesh_d=(560, 480), ex=1.5, sun=(225, 34), mask=None, grade=(1.05, .95), gamma=1.0),
+                  px_r=2600, px_d=2000, mesh_r=(700, 510), mesh_d=(560, 480), ex=1.5, sun=(225, 34), mask=None, grade=(1.0, .55), gamma=1.35, playa_clean=True),
 }
 film = sys.argv[1]; C = CFG[film]; OUT = os.path.join(ROOT, film, 'assets'); os.makedirs(OUT, exist_ok=True)
 def merc(LO, LA, z): n = 2 ** z; return (LO + 180) / 360 * n * 256, (1 - np.log(np.tan(np.radians(LA)) + 1 / np.cos(np.radians(LA))) / math.pi) / 2 * n * 256
@@ -71,6 +71,12 @@ for key, box, (td, tz), (sd, sz), px, msz in JOBS:
         if key != 'r':   # little 1-2 m bumps under open water make the sea see-through: flatten them so the regional bathymetry is used
             Tr, rx0, ry0 = mosaic(os.path.join(ROOT, 'geo3d', 'data', C['tr'][0]), C['tr'][1], 'png', True); Hr = resample(Tr, rx0, ry0, C['tr'][1], box, w, h)
             sea = binary_dilation((A[..., 2] >= A[..., 0] * .95) & (A.mean(-1) < .35) & (H < 4) & (Hr < -3), iterations=2) & (H < 4) & (Hr < 0); H[sea] = np.minimum(H[sea], 0); print(key, 'sea flattened', int(sea.sum()))
+    if C.get('playa_clean'):   # dark mosaic blotches on a bright dry lakebed: replace with the local median
+        from scipy.ndimage import median_filter as mf, zoom, binary_dilation
+        f = 4; Ls = A.mean(-1)[::f, ::f]; Ms = mf(Ls, 61); M = zoom(Ms, (A.shape[0] / Ms.shape[0], A.shape[1] / Ms.shape[1]), order=1)[:A.shape[0], :A.shape[1]]
+        Mc = np.dstack([zoom(mf(A[::f, ::f, c], 61), (A.shape[0] / Ms.shape[0], A.shape[1] / Ms.shape[1]), order=1)[:A.shape[0], :A.shape[1]] for c in range(3)])
+        bad = binary_dilation((M > .62) & (A.mean(-1) < M * .75), iterations=4); wb = gaussian_filter(bad.astype(np.float32), 3)[..., None]
+        A = A * (1 - wb) + Mc * wb; print(key, 'playa blotches', int(bad.sum()))
     if C.get('warm'): A = np.clip(A * np.array(C['warm']), 0, 1)
     if C.get('delight'):     # lift the shadows baked into the photo (low Arctic sun): equalise local brightness
         L = gaussian_filter(A.mean(-1), 18 if key == 'd' else 10); gain = np.clip((C['delight'] / np.maximum(L, .02)) ** .85, 1, 3.2)
