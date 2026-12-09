@@ -16,3 +16,6 @@ tiles|assets/s2/sv_detail|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/
 tiles|assets/s2/cm_region|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg|11|-6.3|34.95|-2.6|36.25
 tiles|assets/s2/cm_ceuta|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg|14|-5.43|35.83|-5.26|35.93
 tiles|assets/s2/cm_melilla|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg|14|-3.02|35.25|-2.88|35.33
+# Off The Map: Area 51 (Groom Lake). EOX Sentinel-2 cloudless 2016 (CC BY 4.0): region z11, Groom Lake z14
+tiles|assets/s2/a51_region|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg|11|-116.4|36.9|-115.2|37.6
+tiles|assets/s2/a51_groom|https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg|14|-115.9|37.19|-115.74|37.3
