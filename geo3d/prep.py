@@ -17,6 +17,8 @@ CFG = {
                   px_r=3000, px_d=2000, mesh_r=(800, 340), mesh_d=(480, 340), ex=2.0, sun=(240, 32), mask=None, grade=(1.04, .86), gamma=1.0),
   'pr-real': dict(R=[-124.3, -121.9, 48.45, 49.65], D=[-123.32, -122.68, 48.9, 49.16], tr=('pr_r', 10), td=('pr_d', 13), sr=('pointroberts_r', 11), sd=('pointroberts_d', 13),
                   px_r=3000, px_d=2600, mesh_r=(700, 520), mesh_d=(700, 430), ex=2.0, sun=(230, 32), mask=None, grade=(1.06, 1.0), gamma=.8, hmin=-420, sea_clean=True),
+  'a51-real': dict(R=[-116.4, -115.2, 36.9, 37.6], D=[-115.9, -115.74, 37.19, 37.3], tr=('a51_r', 10), td=('a51_d', 13), sr=('a51_region', 11), sd=('a51_groom', 14),
+                  px_r=2600, px_d=2000, mesh_r=(700, 510), mesh_d=(560, 480), ex=1.5, sun=(225, 34), mask=None, grade=(1.05, .95), gamma=1.0),
 }
 film = sys.argv[1]; C = CFG[film]; OUT = os.path.join(ROOT, film, 'assets'); os.makedirs(OUT, exist_ok=True)
 def merc(LO, LA, z): n = 2 ** z; return (LO + 180) / 360 * n * 256, (1 - np.log(np.tan(np.radians(LA)) + 1 / np.cos(np.radians(LA))) / math.pi) / 2 * n * 256
